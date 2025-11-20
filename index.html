@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>📱 Ultimate QR Scanner & Generator</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      color: white;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      transition: background 0.4s, color 0.4s;
+    }
+
+    .container {
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 20px 0 20px;
+      font-weight: 600;
+      font-size: 2.1rem;
+      text-shadow: 0 0 10px rgba(0, 255, 150, 0.5);
+    }
+
+    .scanner-box {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      margin: 0 auto 20px;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    #video {
+      width: 100%;
+      display: block;
+      background: #000;
+    }
+
+    .scan-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .scan-frame {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 220px;
+      height: 220px;
+      border: 3px solid #00ff95;
+      border-radius: 16px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
+    }
+
+    .scan-line {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: #00ff95;
+      box-shadow: 0 0 10px #00ff95;
+      animation: scan 2.5s infinite linear;
+    }
+
+    @keyframes scan {
+      0% { top: 0; }
+      100% { top: 216px; }
+    }
+
+    #result {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 20px;
+      margin: 20px auto;
+      max-width: 400px;
+      min-height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      word-break: break-all;
+      font-size: 1.1rem;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 12px 0;
+    }
+
+    button {
+      background: linear-gradient(135deg, #00ff95, #00b36b);
+      color: #0a0a1a;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 50px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-size: 0.95rem;
+      flex: 1;
+      min-width: 120px;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 12px rgba(0, 255, 149, 0.6);
+    }
+
+    .error { color: #ff6b6b; font-weight: bold; }
+    .success { color: #00ff95; }
+
+    /* Generator */
+    .generator-box {
+      display: none;
+      margin: 20px 0;
+    }
+    #qrInput {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #00ff95;
+      background: #1a1a2e;
+      color: white;
+      margin-bottom: 12px;
+    }
+
+    /* History Modal */
+    #historyModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+    #historyModal > div {
+      background: #1a1a2e;
+      padding: 20px;
+      border-radius: 16px;
+      max-width: 90%;
+      max-height: 80vh;
+      overflow: auto;
+      color: white;
+    }
+    #historyList {
+      list-style: none;
+      padding: 0;
+      margin-top: 12px;
+    }
+    #historyList li {
+      margin: 8px 0;
+      padding: 10px;
+      background: #2d2d44;
+      border-radius: 8px;
+      word-break: break-all;
+    }
+
+    /* Light mode */
+    body.light {
+      background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+      color: #2c2c2c;
+    }
+    body.light #result {
+      background: rgba(0,0,0,0.05);
+      color: #2c2c2c;
+    }
+    body.light .scanner-box {
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+    body.light button {
+      color: #0a0a1a;
+    }
+
+    @media (max-width: 500px) {
+      .btn-group { flex-direction: column; align-items: center; }
+      button { width: 100%; max-width: 300px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>✨ QR Scanner & Generator</h1>
+
+    <div class="scanner-box">
+      <video id="video" playsinline muted></video>
+      <div class="scan-overlay">
+        <div class="scan-frame"></div>
+        <div class="scan-line"></div>
+      </div>
+    </div>
+
+    <div id="result">Point your camera at a QR code or barcode</div>
+
+    <!-- Main Controls -->
+    <div class="btn-group">
+      <button id="startBtn">▶️ Start Camera</button>
+      <button id="switchBtn">🔄 Switch Camera</button>
+      <button id="uploadBtn">📤 Upload Image</button>
+    </div>
+
+    <!-- Post-scan buttons -->
+    <div class="btn-group" id="postScanBtns" style="display:none;">
+      <button id="copyBtn">📋 Copy</button>
+      <button id="clearBtn">🗑️ Clear</button>
+    </div>
+
+    <!-- Extra Features -->
+    <div class="btn-group">
+      <button id="toggleGenBtn">➕ Generate QR</button>
+      <button id="historyBtn">🕒 History</button>
+      <button id="themeToggle">🌓 Theme</button>
+    </div>
+
+    <!-- QR Generator -->
+    <div class="generator-box" id="generatorBox">
+      <input type="text" id="qrInput" placeholder="Enter text or URL to generate QR">
+      <canvas id="qrcodeCanvas" width="200" height="200"></canvas>
+    </div>
+
+    <!-- Hidden file input -->
+    <input type="file" id="imageUpload" accept="image/*" style="display:none;">
+  </div>
+
+  <!-- History Modal -->
+  <div id="historyModal">
+    <div>
+      <h3>Scan History (Last 5)</h3>
+      <ul id="historyList"></ul>
+      <button onclick="document.getElementById('historyModal').style.display='none'">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.0/dist/qrious.min.js"></script>
+
+  <script>
+    // DOM Elements
+    const video = document.getElementById('video');
+    const resultDiv = document.getElementById('result');
+    const startBtn = document.getElementById('startBtn');
+    const switchBtn = document.getElementById('switchBtn');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const postScanBtns = document.getElementById('postScanBtns');
+    const toggleGenBtn = document.getElementById('toggleGenBtn');
+    const generatorBox = document.getElementById('generatorBox');
+    const qrInput = document.getElementById('qrInput');
+    const qrcodeCanvas = document.getElementById('qrcodeCanvas');
+    const imageUpload = document.getElementById('imageUpload');
+    const historyBtn = document.getElementById('historyBtn');
+    const historyModal = document.getElementById('historyModal');
+    const historyList = document.getElementById('historyList');
+    const themeToggle = document.getElementById('themeToggle');
+
+    // State
+    let stream = null;
+    let scanEnabled = true;
+    let currentFacingMode = 'environment';
+    let lastResult = '';
+    let scanHistory = JSON.parse(localStorage.getItem('qrHistory') || '[]');
+
+    // Auto-start camera
+    window.addEventListener('load', () => {
+      if (typeof navigator.mediaDevices !== 'undefined') {
+        startCamera(currentFacingMode);
+      } else {
+        resultDiv.innerHTML = '<span class="error">⚠️ Camera not supported</span>';
+      }
+    });
+
+    // CAMERA SCANNING
+    async function startCamera(facingMode = 'environment') {
+      try {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode } });
+        video.srcObject = stream;
+        video.play();
+        resetUI();
+        scanEnabled = true;
+        requestAnimationFrame(scanLoop);
+      } catch (err) {
+        let msg = '⚠️ Camera access denied.';
+        if (err.name === 'NotFoundError') msg += ' No camera found.';
+        else if (err.name === 'NotAllowedError') msg += ' Please allow camera permission.';
+        resultDiv.innerHTML = `<span class="error">${msg}</span>`;
+      }
+    }
+
+    function scanLoop() {
+      if (!scanEnabled || !stream?.active) return;
+      if (video.readyState !== video.HAVE_ENOUGH_DATA) {
+        requestAnimationFrame(scanLoop);
+        return;
+      }
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+      if (code && code.data !== lastResult) {
+        processScanResult(code.data);
+      }
+
+      if (scanEnabled) requestAnimationFrame(scanLoop);
+    }
+
+    function processScanResult(data) {
+      lastResult = data;
+      scanEnabled = false;
+
+      if ('vibrate' in navigator) navigator.vibrate([100, 50, 100]);
+      saveToHistory(data);
+
+      let displayText = '';
+      let action = null;
+
+      if (/^https?:\/\//.test(data)) {
+        displayText = `<span class="success">🌐 Website</span><br><a href="${data}" target="_blank">${data}</a>`;
+        action = () => window.open(data, '_blank');
+      } else if (data.startsWith('mailto:')) {
+        displayText = `<span class="success">📧 Email</span><br>${data}`;
+        action = () => window.open(data);
+      } else if (data.startsWith('tel:')) {
+        displayText = `<span class="success">📞 Phone</span><br>${data.replace('tel:', '')}`;
+        action = () => window.open(data);
+      } else {
+        displayText = `<span class="success">📄 Text</span><br>${data}`;
+      }
+
+      resultDiv.innerHTML = displayText;
+      postScanBtns.style.display = 'flex';
+
+      // Add "Open" button if actionable
+      const existingOpen = document.getElementById('openActionBtn');
+      if (existingOpen) existingOpen.remove();
+      if (action) {
+        const openBtn = document.createElement('button');
+        openBtn.id = 'openActionBtn';
+        openBtn.textContent = '🚀 Open';
+        openBtn.style.background = 'linear-gradient(135deg, #ff9500, #ff6b00)';
+        openBtn.onclick = action;
+        postScanBtns.prepend(openBtn);
+      }
+    }
+
+    function resetUI() {
+      resultDiv.textContent = 'Scanning...';
+      resultDiv.className = '';
+      postScanBtns.style.display = 'none';
+      const openBtn = document.getElementById('openActionBtn');
+      if (openBtn) openBtn.remove();
+    }
+
+    // QR GENERATOR
+    toggleGenBtn.addEventListener('click', () => {
+      const isHidden = generatorBox.style.display !== 'block';
+      generatorBox.style.display = isHidden ? 'block' : 'none';
+      toggleGenBtn.textContent = isHidden ? '➖ Hide Generator' : '➕ Generate QR';
+    });
+
+    qrInput.addEventListener('input', () => {
+      if (qrInput.value.trim()) {
+        new QRious({ element: qrcodeCanvas, value: qrInput.value, size: 200 });
+      }
+    });
+
+    // UPLOAD IMAGE SCAN
+    uploadBtn.addEventListener('click', () => imageUpload.click());
+    imageUpload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.src = url;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        URL.revokeObjectURL(url);
+        if (code) {
+          processScanResult(code.data);
+        } else {
+          resultDiv.innerHTML = '<span class="error">❌ No QR code found</span>';
+        }
+      };
+    });
+
+    // HISTORY
+    function saveToHistory(data) {
+      if (!scanHistory.includes(data)) {
+        scanHistory.unshift(data);
+        if (scanHistory.length > 5) scanHistory.pop();
+        localStorage.setItem('qrHistory', JSON.stringify(scanHistory));
+      }
+    }
+
+    function updateHistoryList() {
+      historyList.innerHTML = scanHistory.map(item => 
+        `<li>${item}</li>`
+      ).join('');
+    }
+
+    historyBtn.addEventListener('click', () => {
+      updateHistoryList();
+      historyModal.style.display = 'flex';
+    });
+
+    // COPY & CLEAR
+    copyBtn.addEventListener('click', async () => {
+      if (lastResult) {
+        await navigator.clipboard.writeText(lastResult);
+        copyBtn.textContent = '✅ Copied!';
+        setTimeout(() => copyBtn.textContent = '📋 Copy', 2000);
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      lastResult = '';
+      resetUI();
+      scanEnabled = true;
+      requestAnimationFrame(scanLoop);
+    });
+
+    // THEME TOGGLE
+    themeToggle.addEventListener('click', () => {
+      document.body.classList.toggle('light');
+      const isLight = document.body.classList.contains('light');
+      themeToggle.textContent = isLight ? '🌓 Dark Mode' : '🌓 Light Mode';
+    });
+
+    // BUTTON EVENTS
+    startBtn.addEventListener('click', () => {
+      scanEnabled = true;
+      startCamera(currentFacingMode);
+    });
+
+    switchBtn.addEventListener('click', () => {
+      currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+      startCamera(currentFacingMode);
+    });
+  </script>
+</body>
+</html>
